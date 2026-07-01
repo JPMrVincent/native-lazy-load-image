@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Native Lazy Load Image Demo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-color: #0b0f19;
+      --card-bg: #151c2c;
+      --text-color: #f3f4f6;
+      --text-muted: #9ca3af;
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --border-color: #243049;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.5;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    header h1 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      color: var(--text-muted);
+      font-size: 1.1rem;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .btn {
+      background-color: var(--accent);
+      color: #ffffff;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-success {
+      background-color: var(--primary);
+    }
+
+    .btn-success:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .img-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (min-width: 640px) {
+      .img-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .img-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .img-wrapper {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%; /* 16:9 ratio */
+      background-color: #0f131a;
+      overflow: hidden;
+    }
+
+    .img-wrapper img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.1;
+      transition: opacity 0.6s ease;
+    }
+
+    /* Transition once image successfully loaded */
+    .img-wrapper img.success {
+      opacity: 1;
+    }
+
+    .img-info {
+      padding: 1rem;
+    }
+
+    .img-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .img-status {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .status-badge {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #f59e0b; /* yellow for pending */
+      display: inline-block;
+    }
+
+    .status-badge.loaded {
+      background-color: var(--primary);
+    }
+
+    .status-badge.error {
+      background-color: #ef4444;
+    }
+
+    .log-panel {
+      margin-top: 2rem;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .log-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.8rem;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.4rem;
+    }
+
+    .log-console {
+      background-color: #05070c;
+      border-radius: 8px;
+      padding: 0.8rem;
+      font-family: monospace;
+      font-size: 0.8rem;
+      max-height: 150px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      border: 1px solid var(--border-color);
+      color: #10b981;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <h1>Native Lazy Load Image</h1>
+      <p>High performance asynchronous image loading V2 (IntersectionObserver + Scroll Throttling)</p>
+    </header>
+
+    <div class="toolbar">
+      <button class="btn" id="btn-add-img">Add Image Dynamically</button>
+      <button class="btn btn-success" id="btn-reinit">Re-Initialize</button>
+    </div>
+
+    <!-- Target Lazy Load Container -->
+    <div class="img-grid" id="lazy-container">
+      
+      <!-- Card 1 -->
+      <div class="img-card">
+        <div class="img-wrapper">
+          <img data-src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Scenic 1">
+        </div>
+        <div class="img-info">
+          <div class="img-title">Yosemite Valley</div>
+          <div class="img-status">
+            <span class="status-badge" id="badge-1"></span>
+            <span id="text-1">Awaiting scroll...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2 -->
+      <div class="img-card">
+        <div class="img-wrapper">
+          <img data-src="https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&q=80" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Scenic 2">
+        </div>
+        <div class="img-info">
+          <div class="img-title">Mountain Sunrise</div>
+          <div class="img-status">
+            <span class="status-badge" id="badge-2"></span>
+            <span id="text-2">Awaiting scroll...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3 -->
+      <div class="img-card">
+        <div class="img-wrapper">
+          <img data-src="https://images.unsplash.com/photo-1447752875215-b2761acb3c5d?auto=format&fit=crop&w=600&q=80" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Scenic 3">
+        </div>
+        <div class="img-info">
+          <div class="img-title">Forest Path</div>
+          <div class="img-status">
+            <span class="status-badge" id="badge-3"></span>
+            <span id="text-3">Awaiting scroll...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 4 -->
+      <div class="img-card">
+        <div class="img-wrapper">
+          <img data-src="https://images.unsplash.com/photo-1472214222541-d510753a8707?auto=format&fit=crop&w=600&q=80" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Scenic 4">
+        </div>
+        <div class="img-info">
+          <div class="img-title">Green Meadow</div>
+          <div class="img-status">
+            <span class="status-badge" id="badge-4"></span>
+            <span id="text-4">Awaiting scroll...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 5 -->
+      <div class="img-card">
+        <div class="img-wrapper">
+          <img data-src="https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=80" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Scenic 5">
+        </div>
+        <div class="img-info">
+          <div class="img-title">Serene Lake</div>
+          <div class="img-status">
+            <span class="status-badge" id="badge-5"></span>
+            <span id="text-5">Awaiting scroll...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 6 -->
+      <div class="img-card">
+        <div class="img-wrapper">
+          <img data-src="https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=600&q=80" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Scenic 6">
+        </div>
+        <div class="img-info">
+          <div class="img-title">Sunlight through Trees</div>
+          <div class="img-status">
+            <span class="status-badge" id="badge-6"></span>
+            <span id="text-6">Awaiting scroll...</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Logs Panel -->
+    <div class="log-panel">
+      <div class="log-title">Logs & LifeCycle Events</div>
+      <div class="log-console" id="log-console">Console initialized. Scroll down to trigger lazy loading...</div>
+    </div>
+  </div>
+
+  <!-- Component Script -->
+  <script src="lazyImg.js"></script>
+
+  <!-- Page Logic -->
+  <script>
+    const logBox = document.getElementById('log-console');
+    function log(msg) {
+      const time = new Date().toLocaleTimeString();
+      const text = `[${time}] ${msg}\n`;
+      if (logBox.innerText === 'Console initialized. Scroll down to trigger lazy loading...') {
+        logBox.innerText = text;
+      } else {
+        logBox.innerText += text;
+      }
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    let lazyInstance = null;
+    let dynamicCount = 0;
+
+    // Helper to hook badges on status update
+    function updateBadge(imgElement, status) {
+      // Traverse up to find badge and text elements
+      const card = imgElement.closest('.img-card');
+      if (card) {
+        const badge = card.querySelector('.status-badge');
+        const text = card.querySelector('.img-status span:last-child');
+        
+        if (status === 'success') {
+          badge.className = 'status-badge loaded';
+          text.innerText = 'Loaded successfully';
+          imgElement.classList.add('success');
+        } else if (status === 'error') {
+          badge.className = 'status-badge error';
+          text.innerText = 'Load failed';
+        } else if (status === 'start') {
+          badge.className = 'status-badge';
+          text.innerText = 'Loading...';
+        }
+      }
+    }
+
+    function initLazyLoad() {
+      if (lazyInstance) {
+        lazyInstance.destroy();
+        log('Previous LazyLoadImg instance destroyed.');
+      }
+
+      lazyInstance = new LazyLoadImg()
+        .el('#lazy-container')
+        .time(200)
+        .position({ top: 50, right: 0, bottom: 50, left: 0 })
+        .before(function(el) {
+          log(`[before] Loading image: ${el.alt || 'Dynamic Image'}`);
+          updateBadge(el, 'start');
+        })
+        .success(function(el) {
+          log(`[success] Image loaded successfully: ${el.alt || 'Dynamic Image'}`);
+          updateBadge(el, 'success');
+        })
+        .error(function(el) {
+          log(`[error] Failed loading image: ${el.alt || 'Dynamic Image'}`);
+          updateBadge(el, 'error');
+          el.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="100%" height="100%" fill="%23243049"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="20" fill="%23ef4444">Failed to load image</text></svg>';
+        })
+        .start();
+
+      log('LazyLoadImg initialized with dual-track detection (IntersectionObserver if available).');
+    }
+
+    // Initialize on load
+    initLazyLoad();
+
+    // Re-Initialize listener
+    document.getElementById('btn-reinit').addEventListener('click', () => {
+      initLazyLoad();
+    });
+
+    // Add Image Dynamically listener (Validating MutationObserver automatically observing new items)
+    document.getElementById('btn-add-img').addEventListener('click', () => {
+      dynamicCount++;
+      const container = document.getElementById('lazy-container');
+      
+      const newCard = document.createElement('div');
+      newCard.className = 'img-card';
+      
+      // Random mock images
+      const imgId = Math.floor(Math.random() * 1000);
+      const imgSrc = `https://picsum.photos/id/${imgId}/600/400`;
+      
+      newCard.innerHTML = `
+        <div class="img-wrapper">
+          <img data-src="${imgSrc}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Dynamic Image ${dynamicCount}">
+        </div>
+        <div class="img-info">
+          <div class="img-title">Dynamic Scenic #${dynamicCount}</div>
+          <div class="img-status">
+            <span class="status-badge"></span>
+            <span>Awaiting scroll...</span>
+          </div>
+        </div>
+      `;
+      
+      container.appendChild(newCard);
+      log(`Dynamically appended new image card (Dynamic Scenic #${dynamicCount}).`);
+    });
+  </script>
+</body>
+</html>
